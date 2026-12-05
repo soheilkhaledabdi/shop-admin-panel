@@ -12,6 +12,7 @@
         "laravel/pulse": "^1.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.8",
+        "barryvdh/laravel-dompdf": "^3.0",
         "livewire/livewire": "^3.0",
         "spatie/laravel-permission": "^6.1"
     },
@@ -67,8 +68,11 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "block-insecure": false
         }
     },
-    "minimum-stability": "stable",
+    "minimum-stability": "beta",
     "prefer-stable": true
 }

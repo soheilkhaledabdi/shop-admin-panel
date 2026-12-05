@@ -18,15 +18,18 @@ class DatabaseSeeder extends Seeder
             BannerSeeder::class,
             ProductSeeder::class,
             UserSeeder::class,
-            NotificationSeeder::class
+            NotificationSeeder::class,
+            RolesAndPermissionsSeeder::class,
         ]);
 
-        User::factory()->create([
+        $admin = User::factory()->create([
             'name' => 'admin',
             'email' => 'admin@shop.com',
             'password' => 'admin_admin',
             'is_superuser' => 1,
             'is_staff' => 0,
         ]);
+
+        $admin->assignRole('admin');
     }
 }

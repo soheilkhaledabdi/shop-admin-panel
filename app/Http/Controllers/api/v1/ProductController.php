@@ -26,14 +26,15 @@ class ProductController extends Controller
 
     public function show(Product $product): JsonResponse
     {
+        $product->load(['category', 'variants', 'galleries']);
         $product->likes = $this->calculateLikesForProduct($product->id);
         $product->isLike = $this->isProductLiked($product->id);
         $product->rate = $this->calculateRateForProduct($product->id);
-        $product->category = $product->category;
+        $product->current_price = $product->currentPrice();
+        $product->available_inventory = $product->availableInventory();
         $product->comments = CommentResource::collection($this->getComments($product));
-        $product->gallery = $product->galleries()->pluck('image')->map(function ($item) {
-            return secure_asset('storage/'.$item);
-        });
+        $product->gallery = $product->galleries->pluck('image')->map(fn ($item) => publicStorageUrl($item));
+        $product->setRelation('variants', $product->variants);
 
         return $this->success($product);
     }

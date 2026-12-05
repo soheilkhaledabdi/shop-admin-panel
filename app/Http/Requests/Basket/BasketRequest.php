@@ -19,6 +19,7 @@ class BasketRequest extends FormRequest
         return [
             'product' => ['required', 'exists:products,id'],
             'count' => ['required', 'numeric', 'min:1'],
+            'product_variant_id' => ['nullable', 'exists:product_variants,id'],
         ];
     }
 }

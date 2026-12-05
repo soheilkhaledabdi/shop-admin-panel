@@ -17,11 +17,13 @@ class SearchRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'q' => 'nullable|string|max:255',
             'min_price' => 'nullable|numeric|min:0',
             'max_price' => 'nullable|numeric|gte:min_price',
             'categories_id' => 'nullable|regex:/^(\d+,)*\d+$/',
-            'sort' => 'nullable|in:0,1,2,3',
+            'sort' => 'nullable|in:0,1,2,3,4,5',
             'page' => 'nullable|numeric|min:1',
+            'per_page' => 'nullable|numeric|min:1|max:100',
         ];
     }
 }

@@ -48,6 +48,18 @@
                         </div>
                     </div>
 
+                    <div class="row mb-3">
+                        <div class="col mb-0">
+                            <label for="role" class="form-label">Role</label>
+                            <select id="role" class="form-select" wire:model="role">
+                                <option value="">No role</option>
+                                @foreach($roles as $roleName)
+                                    <option value="{{ $roleName }}">{{ $roleName }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
                     <div class="row">
                         <div class="col mb-0">
                             <label for="image" class="form-label">Image</label>

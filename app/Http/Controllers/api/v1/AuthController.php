@@ -8,12 +8,20 @@ use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\User;
 use App\Traits\BaseApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Throwable;
 
 class AuthController extends Controller
 {
     use BaseApiResponse;
+
+    public function Logout(Request $request): JsonResponse
+    {
+        $request->user()?->currentAccessToken()?->delete();
+
+        return $this->success(null, 'Logout', 'Logged out successfully');
+    }
 
     public function Login(LoginRequest $request): JsonResponse
     {

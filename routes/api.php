@@ -7,6 +7,7 @@ use App\Http\Controllers\api\v1\HomeController;
 use App\Http\Controllers\api\v1\LikeController;
 use App\Http\Controllers\api\v1\NotificationController;
 use App\Http\Controllers\api\v1\OrderController;
+use App\Http\Controllers\api\v1\PaymentController;
 use App\Http\Controllers\api\v1\ProductController;
 use App\Http\Controllers\api\v1\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -16,7 +17,15 @@ Route::prefix('v1')->middleware('throttle:10,1')->group(function () {
     Route::post('register', [AuthController::class, 'Register'])->name('api.register');
 });
 
+Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
+    Route::get('payments/{reference}/demo', [PaymentController::class, 'demo'])->name('api.payments.demo');
+    Route::post('payments/callback/zarinpal', [PaymentController::class, 'zarinpalCallback'])->name('api.payments.zarinpal');
+    Route::post('payments/webhook/stripe', [PaymentController::class, 'stripeWebhook'])->name('api.payments.stripe');
+});
+
 Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
+    Route::post('logout', [AuthController::class, 'Logout'])->name('api.logout');
+
     Route::get('profile', [ProfileController::class, 'index'])->name('api.profile');
     Route::post('profile', [ProfileController::class, 'update'])->name('api.profile.update');
     Route::get('home', [HomeController::class, 'index'])->name('api.home');
@@ -42,6 +51,8 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
 
     Route::prefix('orders')->group(function () {
         Route::get('', [OrderController::class, 'index'])->name('api.orders');
+        Route::get('{code}', [OrderController::class, 'show'])->name('api.orders.show');
+        Route::get('{code}/invoice', [OrderController::class, 'invoice'])->name('api.orders.invoice');
     });
 
     Route::get('address', [ProfileController::class, 'address'])->name('api.address');

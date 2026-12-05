@@ -125,5 +125,19 @@
       </a>
     </li>
 
+    <li class="menu-item {{ request()->route()->getName() == 'admin.coupons' ? 'active':''}}">
+      <a href="{{ route('admin.coupons') }}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-purchase-tag"></i>
+        <div data-i18n="Coupons">Coupons</div>
+      </a>
+    </li>
+
+    <li class="menu-item {{ request()->route()->getName() == 'admin.attributes' ? 'active':''}}">
+      <a href="{{ route('admin.attributes') }}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-list-plus"></i>
+        <div data-i18n="Attributes">Attributes</div>
+      </a>
+    </li>
+
   </ul>
 </aside>

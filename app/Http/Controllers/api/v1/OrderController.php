@@ -4,14 +4,17 @@ namespace App\Http\Controllers\api\v1;
 
 use App\Constants\OrderConstants;
 use App\Http\Controllers\Controller;
+use App\Models\Order;
 use App\Traits\BaseApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 
 class OrderController extends Controller
 {
     use BaseApiResponse;
 
-    public function index()
+    public function index(): JsonResponse
     {
         try {
             $orders = $this->getOrdersByStatus();
@@ -24,21 +27,72 @@ class OrderController extends Controller
         }
     }
 
+    public function show(string $code): JsonResponse
+    {
+        $order = auth()->user()->orders()
+            ->where('code', $code)
+            ->with(['products.product', 'products.variant', 'address', 'payments'])
+            ->first();
+
+        if (! $order) {
+            return $this->failed(null, 'Not found', 'Order not found.', 404);
+        }
+
+        return $this->success($this->mapOrder($order), 'Order', 'Order details');
+    }
+
+    public function invoice(string $code): Response
+    {
+        $order = auth()->user()->orders()
+            ->where('code', $code)
+            ->with(['products.product', 'address', 'user', 'payments'])
+            ->firstOrFail();
+
+        if (class_exists(\Barryvdh\DomPDF\Facade\Pdf::class)) {
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.invoice', ['order' => $order]);
+
+            return $pdf->download("invoice-{$order->code}.pdf");
+        }
+
+        $html = view('pdf.invoice', ['order' => $order])->render();
+
+        return response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Content-Disposition' => 'inline; filename="invoice-'.$order->code.'.html"',
+        ]);
+    }
+
     protected function getOrdersByStatus()
     {
         return auth()->user()->orders()
-            ->with('products.product', 'address')
+            ->with('products.product', 'address', 'payments')
+            ->latest()
             ->get()
-            ->map(function ($order) {
-                return [
-                    'code' => $order->code,
-                    'products' => $this->mapProducts($order->products),
-                    'shipping_type' => $this->convertShippingType($order->method),
-                    'status' => OrderConstants::getStatusFromString($order->status),
-                    'address' => $this->mapAddress($order->address),
-                    'created_at' => $order->created_at,
-                ];
-            });
+            ->map(fn ($order) => $this->mapOrder($order));
+    }
+
+    protected function mapOrder(Order $order): array
+    {
+        $payment = $order->latestPayment();
+
+        return [
+            'code' => $order->code,
+            'products' => $this->mapProducts($order->products),
+            'shipping_type' => $this->convertShippingType($order->method),
+            'status' => OrderConstants::getStatusFromString($order->status),
+            'status_label' => $order->status,
+            'total_amount' => $order->total_amount,
+            'discount_amount' => $order->discount_amount,
+            'coupon_code' => $order->coupon_code,
+            'payment' => $payment ? [
+                'reference' => $payment->reference,
+                'driver' => $payment->driver,
+                'status' => $payment->status,
+                'payment_url' => $payment->payload['payment_url'] ?? null,
+            ] : null,
+            'address' => $this->mapAddress($order->address),
+            'created_at' => $order->created_at,
+        ];
     }
 
     protected function mapProducts($products)
@@ -46,6 +100,7 @@ class OrderController extends Controller
         return $products->map(function ($product) {
             return [
                 'title' => $product?->product?->title,
+                'variant' => $product?->variant?->name,
                 'image' => $product?->product?->image,
                 'price' => $product->price ?? $product?->product?->price,
                 'count' => $product->count,
@@ -55,6 +110,10 @@ class OrderController extends Controller
 
     protected function mapAddress($address)
     {
+        if (! $address) {
+            return null;
+        }
+
         return [
             'address' => $address->address,
             'city' => $address->city,
@@ -65,17 +124,12 @@ class OrderController extends Controller
 
     protected function convertShippingType($type)
     {
-        switch ($type) {
-            case 'economy':
-                return 0;
-            case 'regular':
-                return 1;
-            case 'cargo':
-                return 2;
-            case 'express':
-                return 3;
-            default:
-                return 0;
-        }
+        return match ($type) {
+            'economy' => 0,
+            'regular' => 1,
+            'cargo' => 2,
+            'express' => 3,
+            default => 0,
+        };
     }
 }

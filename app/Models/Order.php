@@ -17,6 +17,9 @@ class Order extends Model
         'address_id',
         'method',
         'status',
+        'total_amount',
+        'coupon_code',
+        'discount_amount',
     ];
 
     public function products(): HasMany
@@ -32,5 +35,20 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function reservations(): HasMany
+    {
+        return $this->hasMany(InventoryReservation::class);
+    }
+
+    public function latestPayment(): ?Payment
+    {
+        return $this->payments()->latest()->first();
     }
 }

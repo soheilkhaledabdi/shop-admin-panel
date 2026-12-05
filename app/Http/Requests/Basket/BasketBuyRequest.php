@@ -24,6 +24,7 @@ class BasketBuyRequest extends FormRequest
                 'integer',
                 Rule::exists('addresses', 'id')->where(fn ($query) => $query->where('user_id', $this->user()->id)),
             ],
+            'coupon_code' => 'nullable|string|max:50',
         ];
     }
 }

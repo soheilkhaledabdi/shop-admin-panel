@@ -9,7 +9,9 @@ use App\Http\Requests\Basket\BasketRequest;
 use App\Http\Resources\Basket\BasketResource;
 use App\Models\Basket;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Services\CheckoutService;
+use App\Services\InventoryService;
 use App\Traits\BaseApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
@@ -19,15 +21,17 @@ class BasketController extends Controller
 {
     use BaseApiResponse;
 
-    public function __construct(private readonly CheckoutService $checkoutService)
-    {
+    public function __construct(
+        private readonly CheckoutService $checkoutService,
+        private readonly InventoryService $inventoryService,
+    ) {
     }
 
     public function index(): JsonResponse
     {
         $baskets = auth()->user()->baskets()
             ->where('status', 'created')
-            ->with('product.category')
+            ->with(['product.category', 'variant'])
             ->get();
 
         return $this->success(BasketResource::collection($baskets), 'success', 'Basket retrieved successfully.');
@@ -37,8 +41,19 @@ class BasketController extends Controller
     {
         $userId = auth()->id();
         $product = Product::query()->findOrFail($request->validated('product'));
+        $variantId = $request->validated('product_variant_id');
+        $count = (int) $request->validated('count');
 
-        if ($product->inventory < $request->validated('count')) {
+        if ($variantId) {
+            $variant = ProductVariant::query()
+                ->where('product_id', $product->id)
+                ->whereKey($variantId)
+                ->firstOrFail();
+
+            if ($variant->inventory < $count) {
+                return $this->failed(null, 'Inventory', 'Insufficient variant inventory.', 422);
+            }
+        } elseif ($this->inventoryService->available($product) < $count) {
             return $this->failed(null, 'Inventory', 'Insufficient inventory for this product.', 422);
         }
 
@@ -46,12 +61,17 @@ class BasketController extends Controller
             ->where('status', 'created')
             ->where('user_id', $userId)
             ->where('product_id', $product->id)
+            ->where('product_variant_id', $variantId)
             ->first();
 
         if ($existingBasket) {
-            $newCount = $existingBasket->count + $request->validated('count');
+            $newCount = $existingBasket->count + $count;
 
-            if ($product->inventory < $newCount) {
+            if ($variantId) {
+                if ($variant->inventory < $newCount) {
+                    return $this->failed(null, 'Inventory', 'Insufficient variant inventory.', 422);
+                }
+            } elseif ($this->inventoryService->available($product) < $newCount) {
                 return $this->failed(null, 'Inventory', 'Insufficient inventory for this product.', 422);
             }
 
@@ -61,7 +81,8 @@ class BasketController extends Controller
             Basket::query()->create([
                 'user_id' => $userId,
                 'product_id' => $product->id,
-                'count' => $request->validated('count'),
+                'product_variant_id' => $variantId,
+                'count' => $count,
             ]);
         }
 
@@ -92,16 +113,28 @@ class BasketController extends Controller
     public function buy(BasketBuyRequest $request): JsonResponse
     {
         try {
-            $order = $this->checkoutService->checkout(
+            $result = $this->checkoutService->checkout(
                 auth()->user(),
                 (int) $request->validated('shipping_type'),
                 (int) $request->validated('address_id'),
+                $request->validated('coupon_code'),
             );
+
+            $order = $result['order'];
+            $payment = $result['payment'];
 
             return $this->success([
                 'code' => $order->code,
                 'status' => $order->status,
-            ], 'Success', 'Your purchase was successful');
+                'total_amount' => $order->total_amount,
+                'discount_amount' => $order->discount_amount,
+                'payment' => [
+                    'reference' => $payment->reference,
+                    'driver' => $payment->driver,
+                    'status' => $payment->status,
+                    'payment_url' => $payment->payload['payment_url'] ?? null,
+                ],
+            ], 'Success', 'Order created. Complete the demo payment to finalize.');
         } catch (ValidationException $exception) {
             return $this->failed($exception->errors(), 'Validation', 'Invalid checkout data.', 422);
         } catch (RuntimeException $exception) {
