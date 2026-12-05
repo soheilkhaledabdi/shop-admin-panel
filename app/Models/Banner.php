@@ -16,4 +16,9 @@ class Banner extends Model
         'expired_at',
         'is_enable',
     ];
+
+    protected $casts = [
+        'expired_at' => 'datetime',
+        'is_enable' => 'boolean',
+    ];
 }

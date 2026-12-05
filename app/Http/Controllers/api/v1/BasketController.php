@@ -8,42 +8,60 @@ use App\Http\Requests\Basket\BasketDeleteRequest;
 use App\Http\Requests\Basket\BasketRequest;
 use App\Http\Resources\Basket\BasketResource;
 use App\Models\Basket;
-use App\Models\Order;
-use App\Models\OrderProduct;
+use App\Models\Product;
+use App\Services\CheckoutService;
 use App\Traits\BaseApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class BasketController extends Controller
 {
     use BaseApiResponse;
 
+    public function __construct(private readonly CheckoutService $checkoutService)
+    {
+    }
+
     public function index(): JsonResponse
     {
         $baskets = auth()->user()->baskets()
             ->where('status', 'created')
-            ->with('product')->get();
+            ->with('product.category')
+            ->get();
 
-        return $this->success(BasketResource::collection($baskets), 'success', 'Product successfully.');
+        return $this->success(BasketResource::collection($baskets), 'success', 'Basket retrieved successfully.');
     }
 
     public function add(BasketRequest $request): JsonResponse
     {
-        $userId = auth()->user()->id;
+        $userId = auth()->id();
+        $product = Product::query()->findOrFail($request->validated('product'));
+
+        if ($product->inventory < $request->validated('count')) {
+            return $this->failed(null, 'Inventory', 'Insufficient inventory for this product.', 422);
+        }
 
         $existingBasket = Basket::query()
             ->where('status', 'created')
             ->where('user_id', $userId)
-            ->where('product_id', $request['product'])
+            ->where('product_id', $product->id)
             ->first();
 
         if ($existingBasket) {
-            $existingBasket->count += $request['count'];
+            $newCount = $existingBasket->count + $request->validated('count');
+
+            if ($product->inventory < $newCount) {
+                return $this->failed(null, 'Inventory', 'Insufficient inventory for this product.', 422);
+            }
+
+            $existingBasket->count = $newCount;
             $existingBasket->save();
         } else {
             Basket::query()->create([
                 'user_id' => $userId,
-                'product_id' => $request['product'],
-                'count' => $request['count'],
+                'product_id' => $product->id,
+                'count' => $request->validated('count'),
             ]);
         }
 
@@ -51,14 +69,15 @@ class BasketController extends Controller
             'title' => 'Product added to the basket',
             'description' => 'Product added to the basket successfully',
         ]);
-        
+
         return $this->success(null, 'success', 'Product added to the basket successfully.');
     }
 
     public function delete(BasketDeleteRequest $request): JsonResponse
     {
-        $basketItem = Basket::query()->where('id', $request->product)
-            ->where('user_id', auth()->user()->id)
+        $basketItem = Basket::query()
+            ->where('id', $request->validated('product'))
+            ->where('user_id', auth()->id())
             ->first();
 
         if ($basketItem) {
@@ -67,48 +86,26 @@ class BasketController extends Controller
             return $this->success(null, 'success', 'Item removed from the basket.');
         }
 
-        return $this->success(null, 'success', 'Basket item not found or you do not have permission to delete it.');
+        return $this->failed(null, 'Not found', 'Basket item not found or you do not have permission to delete it.', 404);
     }
 
     public function buy(BasketBuyRequest $request): JsonResponse
     {
-        $validated = $request->validated();
-        if (auth()->user()->baskets()->where('status', 'created')->count() == 0) {
-            return $this->success(null, 'Empty', 'Your shopping cart is empty');
+        try {
+            $order = $this->checkoutService->checkout(
+                auth()->user(),
+                (int) $request->validated('shipping_type'),
+                (int) $request->validated('address_id'),
+            );
+
+            return $this->success([
+                'code' => $order->code,
+                'status' => $order->status,
+            ], 'Success', 'Your purchase was successful');
+        } catch (ValidationException $exception) {
+            return $this->failed($exception->errors(), 'Validation', 'Invalid checkout data.', 422);
+        } catch (RuntimeException $exception) {
+            return $this->failed(null, 'Empty', $exception->getMessage(), 422);
         }
-        $products = auth()->user()->baskets()->where('status', 'created')->get();
-
-        auth()->user()->baskets()->where('status', 'created')->update([
-            'status' => 'paid',
-        ]);
-
-        $method = '';
-        switch ($validated['shipping_type']) {
-            case 0:
-                $method = 'economy';
-            case 1:
-                $method = 'regular';
-            case 1:
-                $method = 'cargo';
-            case 1:
-                $method = 'express';
-        }
-
-        $order = Order::query()->create([
-            'code' => rand(),
-            'user_id' => auth()->user()->id,
-            'address_id' => $validated['address_id'],
-            'method' => $method,
-        ]);
-
-        foreach ($products as $product) {
-            OrderProduct::query()->create([
-                'order_id' => $order->id,
-                'product_id' => $product->id,
-                'count' => $product->count,
-            ]);
-        }
-
-        return $this->success(null, 'Success', 'Your purchase was successful');
     }
 }

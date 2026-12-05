@@ -11,24 +11,23 @@ use App\Http\Controllers\api\v1\ProductController;
 use App\Http\Controllers\api\v1\ProfileController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->group(function () {
+Route::prefix('v1')->middleware('throttle:10,1')->group(function () {
     Route::post('login', [AuthController::class, 'Login'])->name('api.login');
     Route::post('register', [AuthController::class, 'Register'])->name('api.register');
 });
 
 Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
-
-    Route::get('profile', [ProfileController::class, 'index'])->name('api.home');
-    Route::post('profile', [ProfileController::class, 'update'])->name('api.home');
+    Route::get('profile', [ProfileController::class, 'index'])->name('api.profile');
+    Route::post('profile', [ProfileController::class, 'update'])->name('api.profile.update');
     Route::get('home', [HomeController::class, 'index'])->name('api.home');
 
     Route::prefix('search')->group(function () {
-        Route::get('filter', [HomeController::class, 'filter'])->name('api.search.data');
-        Route::get('', [HomeController::class, 'search'])->name('api.search.data');
+        Route::get('filter', [HomeController::class, 'filter'])->name('api.search.filter');
+        Route::get('', [HomeController::class, 'search'])->name('api.search');
     });
 
     Route::get('product/wishlist', [ProductController::class, 'wishlist'])->name('api.product.wishlist');
-    Route::resource('product', ProductController::class)->except(['store', 'update', 'delete', 'edit']);
+    Route::resource('product', ProductController::class)->except(['store', 'update', 'destroy', 'edit', 'create']);
     Route::get('product/{product}/like', [LikeController::class, 'likeProduct'])->name('api.product.like');
 
     Route::get('comment/{product}', [CommentController::class, 'index'])->name('api.comment');
@@ -42,12 +41,12 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     });
 
     Route::prefix('orders')->group(function () {
-        Route::get('', [OrderController::class, 'index']);
+        Route::get('', [OrderController::class, 'index'])->name('api.orders');
     });
 
     Route::get('address', [ProfileController::class, 'address'])->name('api.address');
     Route::post('address', [ProfileController::class, 'store_address'])->name('api.address.store');
 
     Route::get('notifications', [NotificationController::class, 'index'])->name('api.notifications');
-    Route::get('notifications/unread', [NotificationController::class, 'unread'])->name('api.notifications');
+    Route::get('notifications/unread', [NotificationController::class, 'unread'])->name('api.notifications.unread');
 });

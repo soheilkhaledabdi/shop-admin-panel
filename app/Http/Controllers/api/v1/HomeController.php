@@ -14,7 +14,7 @@ use App\Traits\BaseApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Pagination\Paginator;
-use MongoDB\Driver\Exception\EncryptionException;
+use Throwable;
 
 class HomeController extends Controller
 {
@@ -47,7 +47,7 @@ class HomeController extends Controller
                 ],
                 'most_sale' => $products,
             ]);
-        } catch (EncryptionException $exception) {
+        } catch (Throwable $exception) {
             return $this->failed($exception->getMessage(), 'Error', 'Error from server');
         }
     }

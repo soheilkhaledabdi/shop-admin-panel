@@ -47,7 +47,8 @@ class OrderController extends Controller
             return [
                 'title' => $product?->product?->title,
                 'image' => $product?->product?->image,
-                'price' => $product?->product?->price,
+                'price' => $product->price ?? $product?->product?->price,
+                'count' => $product->count,
             ];
         });
     }

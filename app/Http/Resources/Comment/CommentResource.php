@@ -8,17 +8,17 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class CommentResource extends JsonResource
 {
     /**
-     * Transform the resource into an array.
-     *
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
     {
+        $photo = $this->user?->profile_photo_path;
+
         return [
             'user' => [
-                'id' => $this->user->id,
-                'name' => $this->user->name,
-                'image' => asset('storage/'.auth()->user()->profile_photo_path),
+                'id' => $this->user?->id,
+                'name' => $this->user?->name,
+                'image' => $photo ? asset('storage/'.$photo) : null,
             ],
             'id' => $this->id,
             'comment' => $this->comment,
