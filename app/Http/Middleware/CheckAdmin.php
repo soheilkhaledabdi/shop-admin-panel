@@ -9,7 +9,16 @@ class CheckAdmin
 {
     public function handle(Request $request, Closure $next)
     {
-        if (auth()->check() && (auth()->user()->is_superuser || auth()->user()->is_staff)) {
+        $user = auth()->user();
+
+        if (
+            $user
+            && (
+                $user->is_superuser
+                || $user->is_staff
+                || (method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['admin', 'super-admin', 'staff']))
+            )
+        ) {
             return $next($request);
         }
 

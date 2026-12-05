@@ -3,40 +3,56 @@
 namespace App\Livewire\Users;
 
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 class All extends Component
 {
-    use RefreshDatabase;
+    use WithPagination;
 
-    public $users;
+    public string $search = '';
 
-    public function mount(): void
+    protected $paginationTheme = 'bootstrap';
+
+    public function updatingSearch(): void
     {
-        $this->users = User::query()
-            ->select('id', 'name', 'mobile', 'email', 'is_superuser', 'is_staff')
-            ->get();
+        $this->resetPage();
     }
 
     public function render()
     {
-        return view('livewire.users.all');
+        $users = User::query()
+            ->select('id', 'name', 'mobile', 'email', 'is_superuser', 'is_staff')
+            ->when($this->search !== '', function ($query) {
+                $query->where(function ($inner) {
+                    $inner->where('name', 'like', '%'.$this->search.'%')
+                        ->orWhere('email', 'like', '%'.$this->search.'%')
+                        ->orWhere('mobile', 'like', '%'.$this->search.'%');
+                });
+            })
+            ->latest()
+            ->paginate(12);
+
+        return view('livewire.users.all', [
+            'users' => $users,
+        ]);
     }
 
     #[On('goOn-Delete')]
     public function delete($id): void
     {
-        User::query()->find($id)->delete();
-        $this->dispatch('deleted');
+        $user = User::query()->find($id);
+
+        if ($user) {
+            $user->delete();
+            $this->dispatch('deleted');
+        }
     }
 
     #[On('refresh-users')]
     public function refreshUsers(): void
     {
-        $this->users = User::query()
-            ->select('id', 'name', 'mobile', 'email', 'is_superuser', 'is_staff')
-            ->get();
+        $this->resetPage();
     }
 }

@@ -3,36 +3,47 @@
 namespace App\Livewire\Products;
 
 use App\Models\Product;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 class All extends Component
 {
-    use RefreshDatabase;
+    use WithPagination;
 
-    public $products;
+    public string $search = '';
 
-    public function mount()
+    protected $paginationTheme = 'bootstrap';
+
+    public function updatingSearch(): void
     {
-        $this->products = Product::all();
+        $this->resetPage();
     }
 
     public function render()
     {
-        return view('livewire.products.all');
+        $products = Product::query()
+            ->when($this->search !== '', function ($query) {
+                $query->where('title', 'like', '%'.$this->search.'%');
+            })
+            ->latest()
+            ->paginate(12);
+
+        return view('livewire.products.all', [
+            'products' => $products,
+        ]);
     }
 
     #[On('deleted-prompt')]
     public function delete($id): void
     {
-        Product::query()->find($id)->delete();
+        Product::query()->whereKey($id)->delete();
         $this->dispatch('deleted');
     }
 
     #[On('refresh-products')]
     public function refreshProducts(): void
     {
-        $this->products = Product::all();
+        $this->resetPage();
     }
 }

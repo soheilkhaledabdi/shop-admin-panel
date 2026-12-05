@@ -4,19 +4,16 @@ namespace App\Livewire\ProductGallery;
 
 use App\Models\Product;
 use App\Models\ProductGallery;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
 class All extends Component
 {
-    use RefreshDatabase;
-
     public $galleries;
 
     public Product $product;
 
-    public function mount()
+    public function mount(): void
     {
         $this->galleries = $this->product->galleries;
     }
@@ -27,15 +24,16 @@ class All extends Component
     }
 
     #[On('delete-prompt')]
-    public function delete($id)
+    public function delete($id): void
     {
-        ProductGallery::query()->find($id)->delete();
+        ProductGallery::query()->whereKey($id)->delete();
         $this->dispatch('deleted');
+        $this->refreshGalleries();
     }
 
     #[On('refresh-galleries')]
     public function refreshGalleries(): void
     {
-        $this->galleries = $this->product->galleries;
+        $this->galleries = $this->product->galleries()->get();
     }
 }

@@ -97,5 +97,33 @@
       </a>
     </li>
 
+    <li class="menu-item {{ request()->route()->getName() == 'admin.orders' ? 'active':''}}">
+      <a href="{{ route('admin.orders') }}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-cart"></i>
+        <div data-i18n="Orders">Orders</div>
+      </a>
+    </li>
+
+    <li class="menu-item {{ request()->route()->getName() == 'admin.comments' ? 'active':''}}">
+      <a href="{{ route('admin.comments') }}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-message-rounded-dots"></i>
+        <div data-i18n="Comments">Comments</div>
+      </a>
+    </li>
+
+    <li class="menu-item {{ request()->route()->getName() == 'admin.banners' ? 'active':''}}">
+      <a href="{{ route('admin.banners') }}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-image"></i>
+        <div data-i18n="Banners">Banners</div>
+      </a>
+    </li>
+
+    <li class="menu-item {{ request()->route()->getName() == 'admin.notifications' ? 'active':''}}">
+      <a href="{{ route('admin.notifications') }}" class="menu-link">
+        <i class="menu-icon tf-icons bx bx-bell"></i>
+        <div data-i18n="Notifications">Notifications</div>
+      </a>
+    </li>
+
   </ul>
 </aside>
